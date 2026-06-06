@@ -23,6 +23,14 @@ export interface FilterState {
 
 const ALL_SPECTRAL = new Set(['O', 'B', 'A', 'F', 'G', 'K', 'M', 'L', 'T', 'Y', 'D', 'W'])
 
+/** Viewport width (px) below which the UI is treated as mobile. */
+export const MOBILE_BREAKPOINT = 768
+
+/** True when running on a narrow (mobile) viewport. */
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT
+}
+
 export const useStarStore = defineStore('stars', () => {
   const catalog = ref<StarData[]>([])
   const selectedStar = ref<StarData | null>(null)
@@ -32,11 +40,16 @@ export const useStarStore = defineStore('stars', () => {
   const measurement = ref<Measurement | null>(null)
   const isMeasuring = computed(() => measurementAnchor.value !== null)
 
+  // Defaults are device-dependent: desktop shows the full catalog with all
+  // labels; mobile starts with main stars and proximity-only labels to keep
+  // the view readable and performant on small screens.
+  const startExpanded = !isMobileViewport()
+
   // Full catalog toggle
-  const showFullCatalog = ref(false)
+  const showFullCatalog = ref(startExpanded)
 
   // Show all star labels
-  const showAllLabels = ref(false)
+  const showAllLabels = ref(startExpanded)
 
   // Filters
   const filters = ref<FilterState>({

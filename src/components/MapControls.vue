@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useStarStore } from '../stores/starStore'
+import { computed, ref } from 'vue'
+import { useStarStore, MOBILE_BREAKPOINT } from '../stores/starStore'
 
 const store = useStarStore()
+
+// Collapse the panel by default on mobile so it doesn't cover the map.
+const isCollapsed = ref(
+  typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT,
+)
+
+function toggleCollapsed(): void {
+  isCollapsed.value = !isCollapsed.value
+}
 
 const maxDistance = computed({
   get: () => store.filters.maxDistance,
@@ -61,9 +70,18 @@ function onReset(): void {
 </script>
 
 <template>
-  <div class="map-controls">
-    <h3>Filters</h3>
+  <div class="map-controls" :class="{ collapsed: isCollapsed }">
+    <button
+      class="panel-header"
+      :aria-expanded="!isCollapsed"
+      aria-controls="filter-body"
+      @click="toggleCollapsed"
+    >
+      <h3>Filters</h3>
+      <span class="chevron" aria-hidden="true">{{ isCollapsed ? '+' : '✕' }}</span>
+    </button>
 
+    <div v-show="!isCollapsed" id="filter-body" class="panel-body">
     <!-- Distance slider -->
     <div class="control-group">
       <label for="dist-slider">
@@ -124,6 +142,7 @@ function onReset(): void {
     </div>
 
     <button class="reset-btn" @click="onReset">Reset filters</button>
+    </div>
   </div>
 </template>
 
@@ -144,12 +163,47 @@ function onReset(): void {
   font-size: 0.85rem;
 }
 
-.map-controls h3 {
+/* Collapsed: shrink to just the header pill. */
+.map-controls.collapsed {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
   margin: 0 0 0.75rem;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.map-controls.collapsed .panel-header {
+  margin: 0;
+}
+
+.panel-header h3 {
+  margin: 0;
   font-size: 0.9rem;
   color: #999;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+.chevron {
+  color: #999;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.panel-header:focus-visible {
+  outline: 2px solid #6688cc;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .control-group {
@@ -250,5 +304,31 @@ input[type="range"]:focus-visible {
 .reset-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #bbb;
+}
+
+@media (max-width: 768px) {
+  .map-controls {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    max-width: none;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  /* Larger tap targets on touch screens. */
+  .spectral-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  input[type="range"] {
+    height: 8px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
 }
 </style>

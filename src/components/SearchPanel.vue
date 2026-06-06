@@ -203,4 +203,17 @@ const listboxId = 'star-search-listbox'
 .search-panel button:hover {
   background: rgba(70, 70, 120, 0.9);
 }
+
+@media (max-width: 768px) {
+  /* Free up the top row: drop the Find button (Enter / tapping a suggestion
+     submits) and narrow the field so it never collides with the toggles. */
+  .search-panel button {
+    display: none;
+  }
+
+  .search-input-wrap input {
+    width: 48vw;
+    max-width: 220px;
+  }
+}
 </style>

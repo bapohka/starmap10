@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { CameraManager } from './CameraManager'
 import { StarRenderer } from './StarRenderer'
-import { SunObject } from './SunObject'
+import { SunObject, SUN_STAR_DATA } from './SunObject'
 import { InteractionManager } from './InteractionManager'
 import { BackgroundStarfield } from './BackgroundStarfield'
 import { StarLabels } from './StarLabels'
@@ -88,6 +88,8 @@ export class SceneManager {
       this.cameraManager.camera,
       this.starRenderer,
     )
+    // Make the Sun selectable like any star
+    this.interaction.setSunTarget(this.sun.getHitObject(), SUN_STAR_DATA)
 
     // Post-processing: bloom
     const resolution = new THREE.Vector2(canvas.clientWidth, canvas.clientHeight)

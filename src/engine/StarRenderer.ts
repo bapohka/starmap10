@@ -85,6 +85,11 @@ export class StarRenderer {
     return this.stars
   }
 
+  /** Currently visible stars (after the active filter is applied). */
+  getVisibleStars(): StarData[] {
+    return [...this.indexToStar.values()]
+  }
+
   /** Get the InstancedMesh (null if not yet built). */
   getMesh(): THREE.InstancedMesh | null {
     return this.instancedMesh

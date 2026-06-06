@@ -27,3 +27,7 @@ dist-ssr
 .claude/*
 CLAUDE.md
 instruction.md
+
+# Scratch / work-in-progress artifacts (screenshots, notes)
+.inwork/
+.playwright-mcp/

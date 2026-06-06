@@ -15,6 +15,18 @@ let defaultCatalogCache: import('../engine').StarData[] | null = null
 onMounted(async () => {
   if (!canvasRef.value) return
 
+  // Ensure the label webfont is ready before any canvas labels are rasterized
+  // (Sun label is built in the SceneManager constructor below), otherwise the
+  // first build falls back to the system monospace.
+  try {
+    await Promise.all([
+      document.fonts.load("500 48px 'IBM Plex Mono'"),
+      document.fonts.load("600 56px 'IBM Plex Mono'"),
+    ])
+  } catch {
+    // Non-fatal: labels will use the fallback monospace.
+  }
+
   sceneManager = new SceneManager(canvasRef.value)
 
   // Wire interaction callbacks → Pinia store
@@ -51,6 +63,9 @@ onMounted(async () => {
     // Initially render based on current toggle state
     const starsToRender = store.showFullCatalog ? fullStars : defaultStars
     sceneManager.loadStars(starsToRender)
+
+    // Apply the initial label mode (store default is device-dependent)
+    sceneManager.setShowAllLabels(store.showAllLabels)
 
     console.log(`Loaded ${defaultStars.length} main stars, ${fullStars.length} full catalog`)
   } catch (err) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { StarData } from '../engine'
 import type { Measurement } from '../stores/starStore'
 
@@ -13,6 +13,46 @@ const emit = defineEmits<{
 }>()
 
 const PC_TO_LY = 3.26156
+
+/** The Sun sits at the origin, so RA/Dec/parallax are not meaningful for it. */
+const isSun = computed(() => props.star?.id === 'Sun')
+
+// --- Swipe-to-dismiss (mobile bottom sheet) ---
+/** Downward drag distance (px) past which the sheet is dismissed. */
+const DRAG_CLOSE_THRESHOLD = 90
+
+const dragOffset = ref(0)
+const isDragging = ref(false)
+let dragStartY = 0
+
+const sheetStyle = computed(() =>
+  dragOffset.value > 0
+    ? {
+        transform: `translateY(${dragOffset.value}px)`,
+        transition: isDragging.value ? 'none' : undefined,
+      }
+    : {},
+)
+
+function onDragStart(e: TouchEvent): void {
+  isDragging.value = true
+  dragStartY = e.touches[0]!.clientY
+}
+
+function onDragMove(e: TouchEvent): void {
+  if (!isDragging.value) return
+  // Only track downward movement.
+  dragOffset.value = Math.max(0, e.touches[0]!.clientY - dragStartY)
+}
+
+function onDragEnd(): void {
+  if (!isDragging.value) return
+  isDragging.value = false
+  if (dragOffset.value > DRAG_CLOSE_THRESHOLD) {
+    emit('close')
+  }
+  dragOffset.value = 0
+}
 
 const distanceLy = computed(() =>
   props.star ? (props.star.distance * PC_TO_LY).toFixed(2) : '',
@@ -59,8 +99,23 @@ function spectralDescription(sp: string): string {
 
 <template>
   <transition name="slide">
-    <aside v-if="star" class="star-info">
-      <header>
+    <aside v-if="star" class="star-info" :style="sheetStyle">
+      <div
+        class="drag-handle"
+        aria-hidden="true"
+        @touchstart.passive="onDragStart"
+        @touchmove.passive="onDragMove"
+        @touchend="onDragEnd"
+        @touchcancel="onDragEnd"
+      >
+        <span class="grip" />
+      </div>
+      <header
+        @touchstart.passive="onDragStart"
+        @touchmove.passive="onDragMove"
+        @touchend="onDragEnd"
+        @touchcancel="onDragEnd"
+      >
         <h2>{{ star.name }}</h2>
         <button class="close-btn" aria-label="Close star info" @click="emit('close')">&times;</button>
       </header>
@@ -73,16 +128,24 @@ function spectralDescription(sp: string): string {
       <section class="data-section">
         <h3>Position</h3>
         <dl>
-          <dt>Distance</dt>
-          <dd>{{ star.distance.toFixed(3) }} pc &nbsp;({{ distanceLy }} ly)</dd>
-          <dt>RA</dt>
-          <dd>{{ star.ra.toFixed(4) }}&deg;</dd>
-          <dt>Dec</dt>
-          <dd>{{ star.dec.toFixed(4) }}&deg;</dd>
-          <dt>Parallax</dt>
-          <dd>{{ star.parallax.toFixed(2) }} mas</dd>
-          <dt>Cartesian</dt>
-          <dd>x={{ star.x.toFixed(3) }}, y={{ star.y.toFixed(3) }}, z={{ star.z.toFixed(3) }} pc</dd>
+          <template v-if="isSun">
+            <dt>Distance</dt>
+            <dd>0 — at the origin</dd>
+            <dt>Note</dt>
+            <dd>Reference point of the map</dd>
+          </template>
+          <template v-else>
+            <dt>Distance</dt>
+            <dd>{{ star.distance.toFixed(3) }} pc &nbsp;({{ distanceLy }} ly)</dd>
+            <dt>RA</dt>
+            <dd>{{ star.ra.toFixed(4) }}&deg;</dd>
+            <dt>Dec</dt>
+            <dd>{{ star.dec.toFixed(4) }}&deg;</dd>
+            <dt>Parallax</dt>
+            <dd>{{ star.parallax.toFixed(2) }} mas</dd>
+            <dt>Cartesian</dt>
+            <dd>x={{ star.x.toFixed(3) }}, y={{ star.y.toFixed(3) }}, z={{ star.z.toFixed(3) }} pc</dd>
+          </template>
         </dl>
       </section>
 
@@ -115,7 +178,7 @@ function spectralDescription(sp: string): string {
       </section>
 
       <section class="links-section">
-        <a :href="simbadUrl" target="_blank" rel="noopener noreferrer" aria-label="Look up on SIMBAD (opens in new tab)">SIMBAD</a>
+        <a v-if="!isSun" :href="simbadUrl" target="_blank" rel="noopener noreferrer" aria-label="Look up on SIMBAD (opens in new tab)">SIMBAD</a>
         <a :href="wikipediaUrl" target="_blank" rel="noopener noreferrer" aria-label="Look up on Wikipedia (opens in new tab)">Wikipedia</a>
       </section>
     </aside>
@@ -137,6 +200,11 @@ function spectralDescription(sp: string): string {
   padding: 1.25rem;
   pointer-events: auto;
   font-size: 0.85rem;
+}
+
+/* Drag handle is only used on the mobile bottom sheet. */
+.drag-handle {
+  display: none;
 }
 
 header {
@@ -215,6 +283,9 @@ dd {
   margin: 0;
   color: #ccc;
   text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
 }
 
 .measure-section {
@@ -258,7 +329,7 @@ dd {
   color: #88aaee;
 }
 
-/* Slide transition */
+/* Slide transition (desktop: from the right) */
 .slide-enter-active,
 .slide-leave-active {
   transition: transform 0.25s ease;
@@ -267,5 +338,51 @@ dd {
 .slide-enter-from,
 .slide-leave-to {
   transform: translateX(100%);
+}
+
+/* ─── Mobile: iOS-style bottom sheet ─── */
+@media (max-width: 768px) {
+  .star-info {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    max-height: 55vh;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px 16px 0 0;
+    padding: 0.5rem 1.25rem 1.5rem;
+    z-index: 20;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .drag-handle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 22px;
+    margin: -0.5rem -1.25rem 0.25rem;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .grip {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  header {
+    touch-action: none;
+  }
+
+  /* Slide up from the bottom instead of in from the right. */
+  .slide-enter-from,
+  .slide-leave-to {
+    transform: translateY(100%);
+  }
 }
 </style>

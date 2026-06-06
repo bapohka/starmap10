@@ -158,7 +158,7 @@ export class StarLabels {
     const fontSize = 48
     const padding = 16
 
-    ctx.font = `${fontSize}px 'Courier New', monospace`
+    ctx.font = `500 ${fontSize}px 'IBM Plex Mono', ui-monospace, monospace`
     const metrics = ctx.measureText(text)
     const textWidth = metrics.width
 
@@ -166,7 +166,7 @@ export class StarLabels {
     canvas.height = fontSize + padding * 2
 
     // Re-set font after canvas resize
-    ctx.font = `${fontSize}px 'Courier New', monospace`
+    ctx.font = `500 ${fontSize}px 'IBM Plex Mono', ui-monospace, monospace`
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'center'
 

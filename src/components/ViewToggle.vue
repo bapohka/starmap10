@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useStarStore } from '../stores/starStore'
 
 const store = useStarStore()
@@ -7,6 +8,31 @@ const emit = defineEmits<{
   toggled: []
   labelsToggled: [value: boolean]
 }>()
+
+// Plain-language labels so first-time visitors understand the two modes.
+const catalogLabel = computed(() =>
+  store.showFullCatalog ? 'All known stars' : 'Bright & named stars',
+)
+const catalogCount = computed(() =>
+  store.showFullCatalog ? store.stats.total : store.stats.mainStars,
+)
+const catalogHint = computed(() =>
+  store.showFullCatalog ? 'incl. faint dwarfs' : `tap to show all ${store.stats.total}`,
+)
+const catalogAriaLabel = computed(() =>
+  store.showFullCatalog
+    ? 'Showing all known stars; tap to show only bright and named stars'
+    : 'Showing bright and named stars; tap to show all known stars',
+)
+
+const labelsHint = computed(() =>
+  store.showAllLabels ? 'every star named' : 'key stars near camera',
+)
+const labelsAriaLabel = computed(() =>
+  store.showAllLabels
+    ? 'Star names shown for every star; tap to name only key nearby stars'
+    : 'Star names shown for key nearby stars; tap to name every star',
+)
 
 function onToggle(): void {
   store.setShowFullCatalog(!store.showFullCatalog)
@@ -26,7 +52,7 @@ function onLabelsToggle(): void {
       <button
         role="switch"
         :aria-checked="store.showFullCatalog"
-        :aria-label="store.showFullCatalog ? 'Showing full catalog, switch to main stars' : 'Showing main stars, switch to full catalog'"
+        :aria-label="catalogAriaLabel"
         class="toggle-switch"
         :class="{ active: store.showFullCatalog }"
         @click="onToggle"
@@ -34,24 +60,28 @@ function onLabelsToggle(): void {
         <span class="toggle-knob" />
       </button>
       <span class="toggle-text">
-        {{ store.showFullCatalog ? 'Full Catalog' : 'Main Stars' }}
-        <span class="toggle-count">
-          ({{ store.showFullCatalog ? store.stats.total : store.stats.mainStars }})
+        <span class="toggle-main">
+          {{ catalogLabel }}
+          <span class="toggle-count">({{ catalogCount }})</span>
         </span>
+        <span class="toggle-hint">{{ catalogHint }}</span>
       </span>
     </label>
     <label class="toggle-label">
       <button
         role="switch"
         :aria-checked="store.showAllLabels"
-        aria-label="Toggle all star labels"
+        :aria-label="labelsAriaLabel"
         class="toggle-switch"
         :class="{ active: store.showAllLabels }"
         @click="onLabelsToggle"
       >
         <span class="toggle-knob" />
       </button>
-      <span class="toggle-text">Labels</span>
+      <span class="toggle-text">
+        <span class="toggle-main">Star names</span>
+        <span class="toggle-hint">{{ labelsHint }}</span>
+      </span>
     </label>
   </div>
 </template>
@@ -122,14 +152,36 @@ function onLabelsToggle(): void {
 }
 
 .toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
   font-size: 0.8rem;
   color: #ccc;
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
+}
+
+.toggle-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
 }
 
 .toggle-count {
   color: #666;
   font-size: 0.75rem;
+}
+
+.toggle-hint {
+  color: #777;
+  font-size: 0.65rem;
+  font-style: italic;
+}
+
+@media (max-width: 768px) {
+  /* Drop below the search row so the two never overlap on a narrow screen. */
+  .view-toggle {
+    top: 3.75rem;
+  }
 }
 </style>

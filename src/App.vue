@@ -6,6 +6,8 @@ import SearchPanel from './components/SearchPanel.vue'
 import MapControls from './components/MapControls.vue'
 import HUD from './components/HUD.vue'
 import ViewToggle from './components/ViewToggle.vue'
+import IntroPanel from './components/IntroPanel.vue'
+import MapLegend from './components/MapLegend.vue'
 import { useStarStore } from './stores/starStore'
 import type { StarData } from './engine'
 
@@ -69,8 +71,10 @@ onBeforeUnmount(() => {
   <div class="app-container">
     <StarMap ref="starMapRef" />
     <div class="ui-overlay">
+      <IntroPanel />
       <SearchPanel @search="onSearch" />
       <ViewToggle @toggled="onViewToggled" @labels-toggled="onLabelsToggled" />
+      <MapLegend />
       <HUD ref="hudRef" />
       <MapControls @filters-changed="onFiltersChanged" />
       <StarInfo

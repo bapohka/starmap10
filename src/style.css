@@ -1,3 +1,9 @@
+:root {
+  /* Type system */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -10,7 +16,7 @@ body {
   height: 100%;
   overflow: hidden;
   background: #000008;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 
 #app {

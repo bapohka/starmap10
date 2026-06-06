@@ -31,6 +31,19 @@ defineExpose({ updateCamera })
 
 <template>
   <div class="hud">
+    <!-- Bottom-right stack: camera readout above the axes legend -->
+    <div class="hud-bottom-right">
+    <!-- Camera info -->
+    <div class="camera-info">
+      <div class="cam-label">Camera</div>
+      <div class="cam-coords">
+        <span class="coord" style="color: #ff6666">{{ cameraPos.x }}</span>
+        <span class="coord" style="color: #66ff66">{{ cameraPos.y }}</span>
+        <span class="coord" style="color: #6699ff">{{ cameraPos.z }}</span>
+      </div>
+      <div class="cam-dist">{{ cameraDistance }} pc from origin</div>
+    </div>
+
     <!-- Axes legend -->
     <div class="axes-indicator">
       <svg :width="axisSize + 40" :height="axisSize + 20" class="axes-svg">
@@ -53,16 +66,6 @@ defineExpose({ updateCamera })
         </div>
       </div>
     </div>
-
-    <!-- Camera info -->
-    <div class="camera-info">
-      <div class="cam-label">Camera</div>
-      <div class="cam-coords">
-        <span class="coord" style="color: #ff6666">{{ cameraPos.x }}</span>
-        <span class="coord" style="color: #66ff66">{{ cameraPos.y }}</span>
-        <span class="coord" style="color: #6699ff">{{ cameraPos.z }}</span>
-      </div>
-      <div class="cam-dist">{{ cameraDistance }} pc from origin</div>
     </div>
 
     <!-- Hovered star tooltip -->
@@ -70,11 +73,6 @@ defineExpose({ updateCamera })
       {{ store.hoveredStar.name }}
       <span class="hover-dist">{{ store.hoveredStar.distance.toFixed(2) }} pc</span>
       <span class="hover-spec">{{ store.hoveredStar.spectralType }}</span>
-    </div>
-
-    <!-- Star count -->
-    <div class="star-count">
-      {{ store.stats.visible }} stars
     </div>
 
     <!-- Scale bar -->
@@ -90,13 +88,20 @@ defineExpose({ updateCamera })
   pointer-events: none;
   position: absolute;
   inset: 0;
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
-.axes-indicator {
+.hud-bottom-right {
   position: absolute;
   bottom: 1rem;
   right: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.axes-indicator {
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
@@ -124,9 +129,7 @@ defineExpose({ updateCamera })
 }
 
 .camera-info {
-  position: absolute;
-  bottom: 1rem;
-  right: 140px;
+  width: 100%;
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
@@ -183,15 +186,6 @@ defineExpose({ updateCamera })
   font-size: 0.75rem;
 }
 
-.star-count {
-  position: absolute;
-  top: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #444;
-  font-size: 0.75rem;
-}
-
 .scale-bar {
   position: absolute;
   bottom: 1.25rem;
@@ -211,5 +205,18 @@ defineExpose({ updateCamera })
   color: #555;
   font-size: 0.65rem;
   margin-top: 0.15rem;
+}
+
+@media (max-width: 768px) {
+  /* Reclaim the crowded bottom corner on phones: the camera readout and the
+     orientation gizmo are developer-oriented and collide with the hint/legend. */
+  .hud-bottom-right {
+    display: none;
+  }
+
+  /* Static scale label would sit on the collapsed filter bar — drop it. */
+  .scale-bar {
+    display: none;
+  }
 }
 </style>

@@ -4,6 +4,12 @@ import type { StarRenderer } from './StarRenderer'
 
 const PC_TO_LY = 3.26156
 
+/**
+ * Tap tolerance in NDC units (~half-screen-height = 1.0). Used as a fallback
+ * when an exact ray misses, so imprecise touches still select a nearby star.
+ */
+const TAP_TOLERANCE_NDC = 0.045
+
 export interface MeasurementResult {
   starA: StarData
   starB: StarData
@@ -21,6 +27,7 @@ export interface MeasurementResult {
 export class InteractionManager {
   private raycaster = new THREE.Raycaster()
   private mouse = new THREE.Vector2()
+  private readonly _projected = new THREE.Vector3()
   private scene: THREE.Scene
   private camera: THREE.PerspectiveCamera
   private starRenderer: StarRenderer
@@ -48,6 +55,10 @@ export class InteractionManager {
   private selectedStar: StarData | null = null
   private hoveredStar: StarData | null = null
   private measureAnchor: StarData | null = null
+
+  // Sun selection (special-cased: not part of the instanced star mesh)
+  private sunTarget: THREE.Object3D | null = null
+  private sunData: StarData | null = null
 
   // Callbacks
   onStarSelect: ((star: StarData) => void) | null = null
@@ -99,19 +110,73 @@ export class InteractionManager {
     this.measureLabelCtx = this.measureLabelCanvas.getContext('2d')!
   }
 
-  /** Raycast at the given NDC position. Returns the hit star or undefined. */
-  raycast(ndcX: number, ndcY: number): StarData | undefined {
-    const mesh = this.starRenderer.getMesh()
-    if (!mesh) return undefined
+  /** Register the Sun's hit target so it can be selected like any star. */
+  setSunTarget(target: THREE.Object3D, data: StarData): void {
+    this.sunTarget = target
+    this.sunData = data
+  }
 
+  /**
+   * Raycast at the given NDC position. Returns the nearest hit star (including
+   * the Sun, which is rendered separately from the instanced star mesh).
+   */
+  raycast(ndcX: number, ndcY: number): StarData | undefined {
     this.mouse.set(ndcX, ndcY)
     this.raycaster.setFromCamera(this.mouse, this.camera)
 
-    const intersects = this.raycaster.intersectObject(mesh)
-    if (intersects.length > 0 && intersects[0]!.instanceId !== undefined) {
-      return this.starRenderer.getStarByIndex(intersects[0]!.instanceId)
+    let bestDist = Infinity
+    let bestStar: StarData | undefined
+
+    const mesh = this.starRenderer.getMesh()
+    if (mesh) {
+      const intersects = this.raycaster.intersectObject(mesh)
+      const hit = intersects[0]
+      if (hit && hit.instanceId !== undefined) {
+        const star = this.starRenderer.getStarByIndex(hit.instanceId)
+        if (star) {
+          bestDist = hit.distance
+          bestStar = star
+        }
+      }
     }
-    return undefined
+
+    if (this.sunTarget && this.sunData) {
+      const sunHit = this.raycaster.intersectObject(this.sunTarget)[0]
+      if (sunHit && sunHit.distance < bestDist) {
+        bestDist = sunHit.distance
+        bestStar = this.sunData
+      }
+    }
+
+    return bestStar
+  }
+
+  /**
+   * Nearest visible star to an NDC point within the tap tolerance.
+   * Pixel-proportional via the camera aspect so the tolerance reads as a
+   * roughly circular touch target regardless of viewport shape.
+   */
+  private nearestStar(ndcX: number, ndcY: number): StarData | undefined {
+    const aspect = this.camera.aspect || 1
+    let best: StarData | undefined
+    let bestDistSq = TAP_TOLERANCE_NDC * TAP_TOLERANCE_NDC
+
+    const consider = (star: StarData): void => {
+      this._projected.set(star.x, star.y, star.z).project(this.camera)
+      if (this._projected.z > 1) return // behind the camera
+      const dx = (this._projected.x - ndcX) * aspect
+      const dy = this._projected.y - ndcY
+      const distSq = dx * dx + dy * dy
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq
+        best = star
+      }
+    }
+
+    for (const star of this.starRenderer.getVisibleStars()) consider(star)
+    if (this.sunData) consider(this.sunData)
+
+    return best
   }
 
   /** Handle hover — show subtle ring around hovered star. */
@@ -127,7 +192,9 @@ export class InteractionManager {
 
   /** Handle click — select star, or measure if Shift is held. */
   handleClick(ndcX: number, ndcY: number, shiftKey: boolean): void {
-    const star = this.raycast(ndcX, ndcY)
+    // Exact ray first; fall back to the nearest star within tap tolerance
+    // so imprecise touches (fat fingers) still hit a small star.
+    const star = this.raycast(ndcX, ndcY) ?? this.nearestStar(ndcX, ndcY)
     if (!star) return
 
     if (shiftKey) {
