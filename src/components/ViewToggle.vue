@@ -34,6 +34,10 @@ const labelsAriaLabel = computed(() =>
     : 'Star names shown for key nearby stars; tap to name every star',
 )
 
+// When the star-info panel is open it docks to the right edge on desktop;
+// shift the toggles left so they don't sit under it (and hide its close button).
+const panelOpen = computed(() => store.selectedStar !== null)
+
 function onToggle(): void {
   store.setShowFullCatalog(!store.showFullCatalog)
   emit('toggled')
@@ -47,7 +51,7 @@ function onLabelsToggle(): void {
 </script>
 
 <template>
-  <div class="view-toggle">
+  <div class="view-toggle" :class="{ shifted: panelOpen }">
     <label class="toggle-label">
       <button
         role="switch"
@@ -97,6 +101,15 @@ function onLabelsToggle(): void {
   flex-direction: column;
   gap: 0.4rem;
   align-items: flex-end;
+  transition: right 0.25s ease;
+}
+
+@media (min-width: 769px) {
+  /* Make room for the right-docked star-info panel so the toggles never cover
+     its title or close button. */
+  .view-toggle.shifted {
+    right: calc(min(320px, 85vw) + 1.5rem);
+  }
 }
 
 .toggle-label {
