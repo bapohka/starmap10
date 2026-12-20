@@ -1,39 +1,36 @@
 <script setup lang="ts">
-/** Spectral classes along the main sequence, hot → cool, with their colours. */
-const SPECTRAL_LEGEND = [
-  { cls: 'O', color: '#9bb0ff' },
-  { cls: 'B', color: '#aabfff' },
-  { cls: 'A', color: '#cad7ff' },
-  { cls: 'F', color: '#f8f7ff' },
-  { cls: 'G', color: '#fff4ea' },
-  { cls: 'K', color: '#ffd2a1' },
-  { cls: 'M', color: '#ffcc6f' },
-] as const
+import { SPECTRAL_COLORS } from '../config'
+
+const LEGEND_CLASSES = ['O', 'B', 'A', 'F', 'G', 'K', 'M', 'L', 'T', 'D'] as const
 </script>
 
 <template>
-  <div class="map-legend" role="img" aria-label="Star colour shows spectral type, from hot blue (O) to cool red (M)">
-    <span class="cap">hotter</span>
-    <span v-for="s in SPECTRAL_LEGEND" :key="s.cls" class="cell">
-      <span class="swatch" :style="{ background: s.color }" />
-      <span class="cls">{{ s.cls }}</span>
+  <div
+    class="map-legend"
+    role="img"
+    aria-label="Star color shows spectral class from hot blue (O) through cool dwarfs (M, L, T) and white dwarfs (D)"
+  >
+    <span class="cap">hot</span>
+    <span v-for="cls in LEGEND_CLASSES" :key="cls" class="cell">
+      <span class="dot" :style="{ background: SPECTRAL_COLORS[cls] }" />
+      <span class="cls">{{ cls }}</span>
     </span>
-    <span class="cap">cooler</span>
+    <span class="cap">cool · wd</span>
   </div>
 </template>
 
 <style scoped>
 .map-legend {
   position: absolute;
-  bottom: 3rem;
+  bottom: 5.5rem;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
-  background: rgba(5, 5, 15, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 0.34rem;
+  padding: 0.22rem 0.58rem;
+  background: rgba(6, 10, 22, 0.66);
+  border: 1px solid rgba(150, 180, 255, 0.1);
   border-radius: 999px;
   backdrop-filter: blur(8px);
   pointer-events: none;
@@ -41,41 +38,33 @@ const SPECTRAL_LEGEND = [
 }
 
 .cap {
-  color: #777;
-  font-size: 0.6rem;
+  color: #77839e;
+  font-size: 0.58rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
 }
 
 .cell {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 0.16rem;
 }
 
-.swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 5px currentColor;
 }
 
 .cls {
-  font-size: 0.6rem;
-  color: #aaa;
+  font-size: 0.58rem;
+  color: #b4c0d8;
 }
 
 @media (max-width: 768px) {
   .map-legend {
-    bottom: 4.25rem;
-    gap: 0.25rem;
-    padding: 0.25rem 0.5rem;
-  }
-
-  .swatch {
-    width: 12px;
-    height: 12px;
+    display: none;
   }
 }
 </style>

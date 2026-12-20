@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useStarStore } from '../stores/starStore'
+import type { SearchResult, StarData } from '../types/star'
 
 const store = useStarStore()
 const query = ref('')
@@ -10,12 +11,13 @@ let blurTimerId: ReturnType<typeof setTimeout> | null = null
 
 const emit = defineEmits<{
   search: [query: string]
+  select: [star: StarData]
 }>()
 
-const suggestions = computed(() => {
+const suggestions = computed<SearchResult[]>(() => {
   const q = query.value.trim()
   if (q.length < 1) return []
-  return store.findByName(q).slice(0, 8)
+  return store.searchStars(q).slice(0, 9)
 })
 
 watch(query, () => {
@@ -30,9 +32,9 @@ function onSubmit(): void {
   isOpen.value = false
 }
 
-function onSelectSuggestion(name: string): void {
-  query.value = name
-  emit('search', name)
+function onSelectSuggestion(result: SearchResult): void {
+  query.value = result.star.name
+  emit('select', result.star)
   isOpen.value = false
 }
 
@@ -47,7 +49,7 @@ function onKeyDown(e: KeyboardEvent): void {
     selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
   } else if (e.key === 'Enter' && selectedIndex.value >= 0) {
     e.preventDefault()
-    onSelectSuggestion(suggestions.value[selectedIndex.value]!.name)
+    onSelectSuggestion(suggestions.value[selectedIndex.value]!)
   } else if (e.key === 'Escape') {
     isOpen.value = false
   }
@@ -74,13 +76,13 @@ const listboxId = 'star-search-listbox'
       <input
         v-model="query"
         type="text"
-        placeholder="Search star..."
+        placeholder="Search star or alias…"
         autocomplete="off"
         role="combobox"
         :aria-expanded="isOpen && suggestions.length > 0"
         :aria-controls="listboxId"
         aria-autocomplete="list"
-        aria-label="Search stars by name"
+        aria-label="Search stars by name or catalog alias"
         :aria-activedescendant="selectedIndex >= 0 ? `star-option-${selectedIndex}` : undefined"
         @keyup.enter="onSubmit"
         @keydown="onKeyDown"
@@ -95,20 +97,25 @@ const listboxId = 'star-search-listbox'
         aria-label="Star suggestions"
       >
         <li
-          v-for="(star, i) in suggestions"
+          v-for="(item, i) in suggestions"
           :id="`star-option-${i}`"
-          :key="star.id"
+          :key="item.star.id"
           role="option"
           :aria-selected="i === selectedIndex"
           :class="['suggestion', { active: i === selectedIndex }]"
-          @mousedown.prevent="onSelectSuggestion(star.name)"
+          @mousedown.prevent="onSelectSuggestion(item)"
         >
-          <span class="sug-name">{{ star.name }}</span>
-          <span class="sug-meta">{{ star.distance.toFixed(2) }} pc &middot; {{ star.spectralType }}</span>
+          <span class="sug-left">
+            <span class="sug-name">{{ item.star.name }}</span>
+            <span v-if="item.matchedAlias" class="sug-alias">aka {{ item.matchedAlias }}</span>
+          </span>
+          <span class="sug-meta">
+            {{ item.star.distance.toFixed(2) }} pc &middot; {{ item.star.spectralType }}
+          </span>
         </li>
       </ul>
     </div>
-    <button @click="onSubmit" aria-label="Find star">Find</button>
+    <button aria-label="Find star" @click="onSubmit">Find</button>
   </div>
 </template>
 
@@ -118,9 +125,9 @@ const listboxId = 'star-search-listbox'
   top: 1rem;
   left: 1rem;
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
   pointer-events: auto;
-  z-index: 10;
+  z-index: 12;
 }
 
 .search-input-wrap {
@@ -128,92 +135,112 @@ const listboxId = 'star-search-listbox'
 }
 
 .search-input-wrap input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #444;
-  border-radius: 6px;
-  background: rgba(5, 5, 15, 0.85);
-  backdrop-filter: blur(8px);
-  color: #e0e0e0;
-  font-size: 0.9rem;
-  width: 240px;
+  padding: 0.45rem 0.72rem;
+  border: 1px solid rgba(150, 180, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(6, 10, 22, 0.86);
+  backdrop-filter: blur(10px);
+  color: #eef3ff;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  width: 235px;
   outline: none;
 }
 
 .search-input-wrap input:focus {
-  border-color: #6688cc;
+  border-color: rgba(110, 210, 255, 0.65);
 }
 
 .search-input-wrap input::placeholder {
-  color: #666;
+  color: #6d7894;
 }
 
 .suggestions {
   position: absolute;
   top: 100%;
   left: 0;
-  right: 0;
-  margin: 4px 0 0;
+  width: max(100%, 290px);
+  margin: 5px 0 0;
   padding: 0;
   list-style: none;
-  background: rgba(10, 10, 25, 0.95);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  overflow: hidden;
-  max-height: 300px;
+  background: rgba(8, 12, 26, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(150, 180, 255, 0.16);
+  border-radius: 8px;
   overflow-y: auto;
+  max-height: 310px;
 }
 
 .suggestion {
-  padding: 0.5rem 0.75rem;
+  padding: 0.48rem 0.72rem;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.5rem;
-  transition: background 0.1s;
+  gap: 0.6rem;
 }
 
 .suggestion:hover,
 .suggestion.active {
-  background: rgba(100, 130, 200, 0.15);
+  background: rgba(70, 125, 210, 0.22);
+}
+
+.sug-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .sug-name {
-  color: #ddd;
-  font-size: 0.85rem;
+  color: #edf2ff;
+  font-size: 0.82rem;
+}
+
+.sug-alias {
+  color: #7c96c2;
+  font-size: 0.67rem;
+  font-family: var(--font-mono);
 }
 
 .sug-meta {
-  color: #666;
-  font-size: 0.75rem;
+  color: #7f8ca8;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .search-panel button {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  border: 1px solid #444;
-  background: rgba(50, 50, 80, 0.8);
-  color: #e0e0e0;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 180, 255, 0.2);
+  background: rgba(32, 54, 96, 0.78);
+  color: #e6eeff;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
 }
 
 .search-panel button:hover {
-  background: rgba(70, 70, 120, 0.9);
+  background: rgba(50, 82, 140, 0.92);
 }
 
 @media (max-width: 768px) {
-  /* Free up the top row: drop the Find button (Enter / tapping a suggestion
-     submits) and narrow the field so it never collides with the toggles. */
+  .search-panel {
+    top: 0.5rem;
+    left: 0.5rem;
+  }
+
   .search-panel button {
     display: none;
   }
 
   .search-input-wrap input {
-    width: 48vw;
-    max-width: 220px;
+    width: calc(100vw - 1rem);
+    max-width: none;
+  }
+
+  .suggestions {
+    width: calc(100vw - 1rem);
   }
 }
 </style>

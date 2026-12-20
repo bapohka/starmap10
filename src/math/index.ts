@@ -3,9 +3,19 @@ export { absoluteMagnitude, luminosityFromAbsMag } from './luminosity'
 export {
   bvToRgb,
   bvToHex,
-  bvToTemperature,
   spectralToBv,
   spectralToHex,
   visualRadius,
   solarLuminosity,
+  bvToTemperature,
 } from './astronomy'
+export {
+  computeEquatorialVelocity,
+  equatorialToGalactic,
+  galacticToSpherical,
+  getTruePositionAtTime,
+  trueDistanceBetween,
+  updateStarPositions,
+  spaceSpeedKmS,
+} from './kinematics'
+export type { LayoutOptions } from './kinematics'

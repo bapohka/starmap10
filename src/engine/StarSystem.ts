@@ -1,23 +1,8 @@
 import * as THREE from 'three'
 import { spectralToHex, bvToHex, visualRadius } from '../math/astronomy'
+import type { StarData } from '../types/star'
 
-export interface StarData {
-  id: string
-  name: string
-  ra: number          // Right Ascension (degrees)
-  dec: number         // Declination (degrees)
-  parallax: number    // mas
-  distance: number    // parsecs
-  appMag: number      // apparent magnitude (G-band)
-  absMag: number      // absolute magnitude
-  bv: number          // B-V color index
-  luminosity: number  // L/L☉
-  spectralType: string
-  temperature: number // effective temperature (K)
-  x: number           // cartesian (pc)
-  y: number
-  z: number
-}
+export type { StarData, ObjectCategory, BinaryLink, SearchResult, CameraTelemetry } from '../types/star'
 
 export class StarSystem {
   readonly mesh: THREE.Mesh

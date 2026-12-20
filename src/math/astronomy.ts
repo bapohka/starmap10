@@ -1,3 +1,10 @@
+import {
+  STAR_BASE_RADIUS,
+  STAR_MAX_RADIUS,
+  STAR_MIN_RADIUS,
+  SUN_ABS_MAG,
+} from '../config'
+
 /**
  * Astrophysics utilities: spectral color mapping, visual star sizing,
  * B-V color index interpolation, and temperature estimates.
@@ -132,13 +139,21 @@ export function bvToHex(bv: number): number {
 }
 
 /**
- * Estimate B-V color index from spectral type string (e.g., "M3.5V", "G2V", "K5").
- * Parses the letter class and numeric subtype, then interpolates in BV_TABLE.
+ * Estimate B-V color index from spectral type string (e.g., "M3.5V", "G2V", "DA1.9").
+ * Handles white dwarfs (D*) with temperature-informed blue-white/warm colors.
  */
 export function spectralToBv(spectral: string): number {
   if (!spectral || spectral.length === 0) return 1.5 // default to mid-M
 
   const letter = spectral.charAt(0).toUpperCase()
+  if (letter === 'D') {
+    const wdMatch = spectral.match(/^D[A-Z]*(\d+\.?\d*)/i)
+    const wdIndex = wdMatch ? parseFloat(wdMatch[1]!) : 3.0
+    // WD spectral index ≈ 50400 / T_eff; lower index = hotter blue-white star
+    const estBv = -0.25 + (wdIndex / 10) * 0.9
+    return Math.max(-0.25, Math.min(0.85, estBv))
+  }
+
   const subMatch = spectral.match(/^[OBAFGKMLTY](\d+\.?\d*)/)
   const subType = subMatch ? parseFloat(subMatch[1]!) : 5
 
@@ -201,33 +216,16 @@ export function spectralToHex(spectral: string): number {
 // Star visual radius from absolute magnitude
 // ---------------------------------------------------------------------------
 
-/** Sun's absolute visual magnitude */
-const SUN_ABS_MAG = 4.83
-
-/** Base visual radius in parsec-scale scene units */
-const BASE_RADIUS = 0.03
-
-/** Min/max clamp for visual radius */
-const MIN_RADIUS = 0.008
-const MAX_RADIUS = 0.12
-
 /**
  * Calculate visual sphere radius for a star based on its absolute magnitude.
- * Uses logarithmic scaling: brighter stars (lower Mv) → larger spheres.
- *
- * The formula maps magnitude difference from the Sun to a log scale:
- *   radius = BASE * 10^(-0.2 * (Mv - Mv_sun))
- *
- * This gives roughly:
- *   Mv = -1  → radius ≈ 0.35 (giant star)
- *   Mv = 4.8 → radius ≈ 0.06 (Sun-like)
- *   Mv = 10  → radius ≈ 0.02 (dim red dwarf)
- *   Mv = 16  → radius ≈ 0.015 (brown dwarf, clamped)
+ * Uses logarithmic scaling calibrated around the enlarged Sun base radius,
+ * multiplied by the user's starScale setting.
  */
-export function visualRadius(absMag: number): number {
-  if (!Number.isFinite(absMag)) return MIN_RADIUS
-  const raw = BASE_RADIUS * Math.pow(10, -0.2 * (absMag - SUN_ABS_MAG))
-  return Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, raw))
+export function visualRadius(absMag: number, starScale = 1): number {
+  const safeScale = Number.isFinite(starScale) ? Math.max(0.2, starScale) : 1
+  if (!Number.isFinite(absMag)) return STAR_MIN_RADIUS * safeScale
+  const raw = STAR_BASE_RADIUS * Math.pow(10, -0.17 * (absMag - SUN_ABS_MAG))
+  return Math.max(STAR_MIN_RADIUS, Math.min(STAR_MAX_RADIUS, raw)) * safeScale
 }
 
 /**

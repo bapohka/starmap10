@@ -2,9 +2,15 @@ export { SceneManager } from './SceneManager'
 export { CameraManager } from './CameraManager'
 export { StarSystem } from './StarSystem'
 export { StarRenderer } from './StarRenderer'
-export { SunObject } from './SunObject'
+export { SunObject, SUN_STAR_DATA } from './SunObject'
 export { InteractionManager } from './InteractionManager'
 export { BackgroundStarfield } from './BackgroundStarfield'
-export { StarLabels } from './StarLabels'
-export type { StarData } from './StarSystem'
-export type { MeasurementResult } from './InteractionManager'
+export { SpatialGuides } from './SpatialGuides'
+export { OverlayRenderer } from './OverlayRenderer'
+export type {
+  StarData,
+  ObjectCategory,
+  BinaryLink,
+  SearchResult,
+  CameraTelemetry,
+} from './StarSystem'

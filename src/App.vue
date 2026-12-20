@@ -1,70 +1,49 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import StarMap from './components/StarMap.vue'
-import StarInfo from './components/StarInfo.vue'
-import SearchPanel from './components/SearchPanel.vue'
-import MapControls from './components/MapControls.vue'
+import { ref } from 'vue'
+import type { CameraPreset, GuidedTour } from './config'
+import type { StarData } from './types/star'
 import HUD from './components/HUD.vue'
-import ViewToggle from './components/ViewToggle.vue'
 import IntroPanel from './components/IntroPanel.vue'
+import MapControls from './components/MapControls.vue'
 import MapLegend from './components/MapLegend.vue'
+import SearchPanel from './components/SearchPanel.vue'
+import StarInfo from './components/StarInfo.vue'
+import StarMap from './components/StarMap.vue'
+import TimeBar from './components/TimeBar.vue'
+import TourBar from './components/TourBar.vue'
+import ViewToggle from './components/ViewToggle.vue'
 import { useStarStore } from './stores/starStore'
-import type { StarData } from './engine'
 
 const store = useStarStore()
 const starMapRef = ref<InstanceType<typeof StarMap> | null>(null)
-const hudRef = ref<InstanceType<typeof HUD> | null>(null)
-
-let cameraRafId: number | null = null
 
 function onSearch(query: string): void {
   starMapRef.value?.flyToStar(query)
 }
 
+function onSelectStar(star: StarData): void {
+  starMapRef.value?.focusStar(star)
+}
+
 function onCloseInfo(): void {
-  store.selectStar(null)
+  starMapRef.value?.clearSelection()
 }
 
-function onFiltersChanged(): void {
-  const f = store.filters
-  starMapRef.value?.applyFilter((s: StarData) => {
-    if (s.distance > f.maxDistance) return false
-    if (s.absMag < f.minMagnitude || s.absMag > f.maxMagnitude) return false
-    const cls = s.spectralType.charAt(0).toUpperCase()
-    if (!f.spectralClasses.has(cls)) return false
-    return true
-  })
+function onMeasureFrom(star: StarData): void {
+  starMapRef.value?.startMeasureFrom(star)
 }
 
-function onViewToggled(): void {
-  starMapRef.value?.reloadStars(store.showFullCatalog)
-  // Re-apply current filters after reload
-  onFiltersChanged()
+function onClearMeasurement(): void {
+  starMapRef.value?.clearMeasurement()
 }
 
-function onLabelsToggled(v: boolean): void {
-  starMapRef.value?.setShowAllLabels(v)
+function onCameraPreset(preset: CameraPreset): void {
+  starMapRef.value?.flyToPresetView(preset)
 }
 
-// Also react to store filter changes from any source
-watch(() => store.filters, onFiltersChanged, { deep: true })
-
-// Update HUD camera position each frame
-function updateCameraLoop(): void {
-  if (hudRef.value && starMapRef.value) {
-    const pos = starMapRef.value.getCameraPosition()
-    hudRef.value.updateCamera(pos.x, pos.y, pos.z)
-  }
-  cameraRafId = requestAnimationFrame(updateCameraLoop)
+function onRunTour(tour: GuidedTour): void {
+  starMapRef.value?.applyTour(tour)
 }
-
-onMounted(() => {
-  cameraRafId = requestAnimationFrame(updateCameraLoop)
-})
-
-onBeforeUnmount(() => {
-  if (cameraRafId !== null) cancelAnimationFrame(cameraRafId)
-})
 </script>
 
 <template>
@@ -72,16 +51,24 @@ onBeforeUnmount(() => {
     <StarMap ref="starMapRef" />
     <div class="ui-overlay">
       <IntroPanel />
-      <SearchPanel @search="onSearch" />
-      <ViewToggle @toggled="onViewToggled" @labels-toggled="onLabelsToggled" />
+      <TourBar @select-tour="onRunTour" />
+      <SearchPanel @search="onSearch" @select="onSelectStar" />
+      <div class="right-dock">
+        <ViewToggle />
+        <StarInfo
+          :star="store.selectedStar"
+          :measurement="store.measurement"
+          :measure-anchor="store.measurementAnchor"
+          @close="onCloseInfo"
+          @select-star="onSelectStar"
+          @measure-from="onMeasureFrom"
+          @clear-measurement="onClearMeasurement"
+        />
+      </div>
+      <TimeBar />
       <MapLegend />
-      <HUD ref="hudRef" />
-      <MapControls @filters-changed="onFiltersChanged" />
-      <StarInfo
-        :star="store.selectedStar"
-        :measurement="store.measurement"
-        @close="onCloseInfo"
-      />
+      <HUD @camera-preset="onCameraPreset" />
+      <MapControls />
     </div>
   </div>
 </template>
@@ -98,5 +85,26 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+@media (min-width: 769px) {
+  .right-dock {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    bottom: 9.3rem;
+    width: 312px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    pointer-events: none;
+    z-index: 15;
+  }
+}
+
+@media (max-width: 768px) {
+  .right-dock {
+    display: contents;
+  }
 }
 </style>
